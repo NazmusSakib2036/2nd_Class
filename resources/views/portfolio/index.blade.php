@@ -1,0 +1,17 @@
+<x-layouts.public
+    :meta="$meta"
+    :settings="$settings"
+    :profile="$profile"
+    :footer-social-links="$footerSocialLinks"
+    :schema="$personSchema"
+>
+    @include('portfolio.sections.hero')
+    @include('portfolio.sections.about')
+    @include('portfolio.sections.skills')
+    @include('portfolio.sections.services')
+    @include('portfolio.sections.projects')
+    @include('portfolio.sections.experience')
+    @include('portfolio.sections.education')
+    @include('portfolio.sections.achievements')
+    @include('portfolio.sections.contact')
+</x-layouts.public>
