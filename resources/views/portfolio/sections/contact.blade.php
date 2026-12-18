@@ -63,7 +63,7 @@
                         Send a Message
                     </h3>
                     <p class="text-sm text-[var(--text-secondary)] mb-6">
-                        All inquiries are stored securely and delivered right to my inbox.
+                        All inquiries are delivered right to my inbox.
                     </p>
 
                     <div

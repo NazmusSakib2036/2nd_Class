@@ -64,7 +64,6 @@
             </p>
             <div class="flex items-center gap-4">
                 <a href="{{ route('seo.sitemap') }}" class="hover:text-[var(--text-secondary)] transition-colors">Sitemap</a>
-                <a href="{{ route('admin.login') }}" class="hover:text-[var(--text-secondary)] transition-colors">Admin Portal</a>
             </div>
         </div>
     </div>

@@ -2,25 +2,13 @@
 
 namespace Tests\Feature;
 
-use App\Models\Project;
-use App\Models\WebsiteSetting;
-use Database\Seeders\PortfolioSeeder;
-use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Storage;
+use App\Services\PortfolioDataService;
+use Illuminate\Support\Facades\Config;
 use Tests\TestCase;
 
 class PublicPortfolioTest extends TestCase
 {
-    use RefreshDatabase;
-
-    protected function setUp(): void
-    {
-        parent::setUp();
-        Storage::fake('public');
-        $this->seed(PortfolioSeeder::class);
-    }
-
-    public function test_homepage_renders_complete_portfolio_content(): void
+    public function test_homepage_renders_complete_portfolio_content_without_admin_links(): void
     {
         $response = $this->get(route('home'));
 
@@ -37,7 +25,15 @@ class PublicPortfolioTest extends TestCase
             ->assertSee('Northern University Bangladesh')
             ->assertSee('3.50 / 4.00')
             ->assertSee('https://github.com/NazmusSakib2036', false)
-            ->assertSee('https://dev.to/nazmus_sakib_2036', false);
+            ->assertSee('https://dev.to/nazmus_sakib_2036', false)
+            ->assertDontSee('Admin Portal')
+            ->assertDontSee('/admin/login');
+    }
+
+    public function test_admin_routes_are_removed(): void
+    {
+        $this->get('/admin')->assertNotFound();
+        $this->get('/admin/login')->assertNotFound();
     }
 
     public function test_projects_archive_supports_category_and_search_filtering(): void
@@ -58,27 +54,30 @@ class PublicPortfolioTest extends TestCase
             ->assertDontSee('Radia Fashion');
     }
 
-    public function test_project_detail_page_renders_published_and_hides_drafts(): void
+    public function test_project_detail_page_renders_published_and_hides_unpublished(): void
     {
-        $published = Project::query()->where('slug', 'twin-campus')->firstOrFail();
-
-        $this->get(route('projects.show', $published))
+        $this->get(route('projects.show', 'twin-campus'))
             ->assertOk()
             ->assertSee('Twin Campus')
             ->assertSee('https://github.com/NazmusSakib2036/Twin_Campus', false);
 
-        $draft = Project::query()->create([
+        $projects = config('portfolio.projects');
+        $projects[] = [
             'title' => 'Internal Draft App',
             'slug' => 'internal-draft-app',
             'description' => 'Work in progress project.',
             'category' => 'Internal',
             'is_published' => false,
-        ]);
+            'sort_order' => 99,
+        ];
+        Config::set('portfolio.projects', $projects);
+        app(PortfolioDataService::class)->clearCache();
 
-        $this->get(route('projects.show', $draft))->assertNotFound();
+        $this->get(route('projects.show', 'internal-draft-app'))->assertNotFound();
+        $this->get(route('projects.show', 'non-existent-slug'))->assertNotFound();
     }
 
-    public function test_cv_download_serves_seeded_pdf_file(): void
+    public function test_cv_download_serves_pdf_file(): void
     {
         $response = $this->get(route('cv.download'));
 
@@ -96,11 +95,11 @@ class PublicPortfolioTest extends TestCase
         $this->get(route('seo.robots'))
             ->assertOk()
             ->assertSee('Allow: /')
-            ->assertSee('Disallow: /admin')
+            ->assertDontSee('Disallow: /admin')
             ->assertSee(route('seo.sitemap'), false);
 
-        WebsiteSetting::query()->first()->update(['robots_index' => false]);
-        cache()->flush();
+        Config::set('portfolio.settings.robots_index', false);
+        app(PortfolioDataService::class)->clearCache();
 
         $this->get(route('seo.robots'))
             ->assertOk()

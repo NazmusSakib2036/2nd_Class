@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Project;
 use App\Services\PortfolioDataService;
 use Illuminate\Http\Response;
 
@@ -12,7 +11,7 @@ class SeoController extends Controller
 
     public function sitemap(): Response
     {
-        $projects = Project::query()->published()->ordered()->get();
+        $projects = $this->portfolioData->getPublishedProjects();
 
         $xml = view('seo.sitemap', [
             'projects' => $projects,
@@ -24,13 +23,11 @@ class SeoController extends Controller
     public function robots(): Response
     {
         $settings = $this->portfolioData->getSettings();
-        $allowIndex = $settings?->robots_index ?? true;
+        $allowIndex = $settings->robots_index ?? true;
 
         $lines = [
             'User-agent: *',
             $allowIndex ? 'Allow: /' : 'Disallow: /',
-            'Disallow: /admin',
-            'Disallow: /admin/*',
             'Sitemap: '.route('seo.sitemap'),
         ];
 

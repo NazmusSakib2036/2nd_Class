@@ -2,12 +2,10 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Project;
-use App\Models\SocialLink;
+use App\Data\ProjectData;
 use App\Services\PortfolioDataService;
 use App\Services\SeoService;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
@@ -38,30 +36,33 @@ class PortfolioController extends Controller
     {
         $profile = $this->portfolioData->getProfile();
         $settings = $this->portfolioData->getSettings();
-        $socialLinks = SocialLink::query()->active()->ordered()->get();
+        $socialLinks = $this->portfolioData->getSocialLinks();
 
         $category = $request->string('category')->trim()->value();
         $search = $request->string('q')->trim()->value();
 
-        $query = Project::query()->published()->ordered()->with(['images']);
+        $projects = $this->portfolioData->getPublishedProjects();
 
         if ($category !== '' && $category !== 'All') {
-            $query->where('category', $category);
+            $projects = $projects->where('category', $category)->values();
         }
 
         if ($search !== '') {
-            $query->where(function ($q) use ($search): void {
-                $q->where('title', 'like', "%{$search}%")
-                    ->orWhere('tagline', 'like', "%{$search}%")
-                    ->orWhere('description', 'like', "%{$search}%");
-            });
+            $projects = $projects->filter(function (ProjectData $project) use ($search): bool {
+                $haystack = implode(' ', array_filter([
+                    $project->title,
+                    $project->tagline,
+                    $project->description,
+                ]));
+
+                return mb_stripos($haystack, $search) !== false;
+            })->values();
         }
 
-        $projects = $query->get();
-        $categories = Project::query()->published()->distinct()->pluck('category')->filter()->values();
+        $categories = $this->portfolioData->getProjectCategories();
 
         $meta = $this->seo->buildMeta($settings, $profile, [
-            'title' => 'Projects — '.($profile?->full_name ?? 'Nazmus Sakib'),
+            'title' => 'Projects — '.($profile->full_name ?? 'Nazmus Sakib'),
             'description' => 'Explore web platforms, AI tools, security utilities, and client applications built by Nazmus Sakib.',
             'canonical' => route('projects.index'),
         ]);
@@ -78,38 +79,37 @@ class PortfolioController extends Controller
         ]);
     }
 
-    public function showProject(Project $project): View
+    public function showProject(string $project): View
     {
-        if (! $project->is_published && ! auth()->user()?->isAdmin()) {
+        $projectItem = $this->portfolioData->findPublishedProject($project);
+
+        if (! $projectItem) {
             abort(404);
         }
 
-        $project->load(['images']);
         $profile = $this->portfolioData->getProfile();
         $settings = $this->portfolioData->getSettings();
-        $socialLinks = SocialLink::query()->active()->ordered()->get();
+        $socialLinks = $this->portfolioData->getSocialLinks();
 
-        $relatedProjects = Project::query()
-            ->published()
-            ->where('id', '!=', $project->id)
-            ->ordered()
-            ->limit(3)
-            ->get();
+        $relatedProjects = $this->portfolioData->getPublishedProjects()
+            ->reject(fn (ProjectData $item): bool => $item->slug === $projectItem->slug)
+            ->take(3)
+            ->values();
 
         $meta = $this->seo->buildMeta($settings, $profile, [
-            'title' => "{$project->title} — ".($profile?->full_name ?? 'Nazmus Sakib'),
-            'description' => $project->tagline ?: str($project->description)->limit(155)->value(),
-            'og_image' => $project->cover_url ?? $settings?->og_image_url,
+            'title' => "{$projectItem->title} — ".($profile->full_name ?? 'Nazmus Sakib'),
+            'description' => $projectItem->tagline ?: str($projectItem->description)->limit(155)->value(),
+            'og_image' => $projectItem->cover_url ?? $settings->og_image_url,
             'og_type' => 'article',
-            'canonical' => route('projects.show', $project),
+            'canonical' => route('projects.show', $projectItem),
         ]);
 
-        $projectSchema = $this->seo->buildProjectJsonLd($project, $profile);
+        $projectSchema = $this->seo->buildProjectJsonLd($projectItem, $profile);
 
         return view('portfolio.projects.show', [
             'profile' => $profile,
             'settings' => $settings,
-            'project' => $project,
+            'project' => $projectItem,
             'relatedProjects' => $relatedProjects,
             'footerSocialLinks' => $socialLinks->where('show_in_footer', true)->values(),
             'meta' => $meta,
@@ -120,15 +120,16 @@ class PortfolioController extends Controller
     public function downloadCv(): BinaryFileResponse
     {
         $profile = $this->portfolioData->getProfile();
+        $absolutePath = $this->portfolioData->resolveCvAbsolutePath();
 
-        if (! $profile || ! $profile->cv_path || ! Storage::disk('public')->exists($profile->cv_path)) {
+        if (! $absolutePath) {
             abort(404, 'CV file is not currently available.');
         }
 
         $filename = $profile->cv_filename ?: 'Nazmus_Sakib_CV.pdf';
 
         return response()->download(
-            Storage::disk('public')->path($profile->cv_path),
+            $absolutePath,
             $filename,
             ['Content-Type' => 'application/pdf']
         );

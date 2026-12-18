@@ -3,25 +3,12 @@
 namespace Tests\Feature;
 
 use App\Mail\ContactNotificationMail;
-use App\Models\ContactMessage;
-use Database\Seeders\PortfolioSeeder;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
-use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class ContactFormTest extends TestCase
 {
-    use RefreshDatabase;
-
-    protected function setUp(): void
-    {
-        parent::setUp();
-        Storage::fake('public');
-        $this->seed(PortfolioSeeder::class);
-    }
-
-    public function test_valid_contact_submission_stores_message_and_sends_notification(): void
+    public function test_valid_contact_submission_sends_notification_without_database(): void
     {
         Mail::fake();
 
@@ -39,15 +26,10 @@ class ContactFormTest extends TestCase
                 'status' => 'ok',
             ]);
 
-        $this->assertDatabaseHas('contact_messages', [
-            'name' => 'Sarah Ahmed',
-            'email' => 'sarah@example.com',
-            'subject' => 'Laravel Platform Consulting',
-            'is_read' => false,
-        ]);
-
         Mail::assertSent(ContactNotificationMail::class, function (ContactNotificationMail $mail): bool {
-            return $mail->contactMessage->email === 'sarah@example.com';
+            return $mail->contactMessage->email === 'sarah@example.com'
+                && $mail->contactMessage->name === 'Sarah Ahmed'
+                && $mail->contactMessage->subject === 'Laravel Platform Consulting';
         });
     }
 
@@ -75,7 +57,6 @@ class ContactFormTest extends TestCase
         ])->assertUnprocessable()
             ->assertJsonValidationErrors(['message']);
 
-        $this->assertSame(0, ContactMessage::query()->count());
         Mail::assertNothingSent();
     }
 }

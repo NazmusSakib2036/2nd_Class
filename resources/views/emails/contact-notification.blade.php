@@ -27,7 +27,7 @@
         <div style="background: #0b0f17; border: 1px solid #1e293b; border-radius: 8px; padding: 16px; color: #e2e8f0; font-size: 15px; line-height: 1.6; white-space: pre-line;">{{ $contactMessage->message }}</div>
 
         <p style="margin: 20px 0 0; font-size: 13px; color: #64748b;">
-            You can reply directly to this email or manage this inquiry inside your Admin Dashboard.
+            You can reply directly to this email to respond to this inquiry.
         </p>
     </div>
 </body>

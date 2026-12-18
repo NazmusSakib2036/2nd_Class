@@ -2,18 +2,16 @@
 
 namespace App\Services;
 
-use App\Models\Profile;
-use App\Models\Project;
-use App\Models\SocialLink;
-use App\Models\WebsiteSetting;
+use App\Data\ProjectData;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Fluent;
 
 class SeoService
 {
     /**
      * @return array<string, mixed>
      */
-    public function buildMeta(?WebsiteSetting $settings, ?Profile $profile, array $overrides = []): array
+    public function buildMeta(?Fluent $settings, ?Fluent $profile, array $overrides = []): array
     {
         $defaultTitle = $settings?->site_title ?: ($profile?->full_name ? "{$profile->full_name} — Full-Stack Web Developer" : 'Nazmus Sakib — Portfolio');
         $defaultDescription = $settings?->meta_description ?: ($profile?->hero_intro ?: '');
@@ -32,10 +30,10 @@ class SeoService
     }
 
     /**
-     * @param  Collection<int, SocialLink>  $socialLinks
+     * @param  Collection<int, Fluent>  $socialLinks
      * @return array<string, mixed>
      */
-    public function buildPersonJsonLd(?Profile $profile, Collection $socialLinks): array
+    public function buildPersonJsonLd(?Fluent $profile, Collection $socialLinks): array
     {
         return [
             '@context' => 'https://schema.org',
@@ -52,7 +50,10 @@ class SeoService
         ];
     }
 
-    public function buildProjectJsonLd(Project $project, ?Profile $profile): array
+    /**
+     * @return array<string, mixed>
+     */
+    public function buildProjectJsonLd(ProjectData $project, ?Fluent $profile): array
     {
         return [
             '@context' => 'https://schema.org',

@@ -131,9 +131,6 @@
                                 <p class="relative text-xs font-mono text-cyan-400 mt-1">
                                     Full-Stack Engineer &bull; B.Sc. CSE
                                 </p>
-                                <p class="relative text-[11px] text-slate-400 mt-3 max-w-[220px]">
-                                    Upload a portrait photo anytime from the Admin Dashboard.
-                                </p>
                             </div>
                         @endif
                     </div>
